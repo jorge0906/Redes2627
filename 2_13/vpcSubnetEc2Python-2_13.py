@@ -23,6 +23,8 @@ PRIV_B_IP = "172.16.80.100"
 AMI_ID = "ami-0b6d9d3d33ba97d99"
 INSTANCE_TYPE = "t3.micro"
 KEY_NAME = "vockey"
+# La AMI usada es Ubuntu (Canonical), por lo que el usuario SSH es "ubuntu".
+SSH_USER = "ubuntu"
 
 TAGS_TAREA = [{"Key": "Tarea", "Value": "2_13"}]
 
@@ -116,12 +118,12 @@ def crear_rt_privada_compartida(ec2, vpc_id: str, nat_id: str, private_subnet_id
 
 def crear_security_groups(ec2, vpc_id: str) -> tuple[str, str]:
     sg_bastion = ec2.create_security_group(
-        GroupName="sg-bastion-2_13",
+        GroupName="bastion-sg-2_13",
         Description="SSH desde Internet hacia bastion (Tarea 2_13)",
         VpcId=vpc_id,
     )
     sg_bastion_id = sg_bastion["GroupId"]
-    etiquetar(ec2, sg_bastion_id, "sg-bastion-2_13")
+    etiquetar(ec2, sg_bastion_id, "bastion-sg-2_13")
 
     ec2.authorize_security_group_ingress(
         GroupId=sg_bastion_id,
@@ -136,12 +138,12 @@ def crear_security_groups(ec2, vpc_id: str) -> tuple[str, str]:
     )
 
     sg_priv = ec2.create_security_group(
-        GroupName="sg-privadas-2_13",
-        Description="SSH e ICMP desde sg-bastion hacia instancias privadas (Tarea 2_13)",
+        GroupName="privadas-sg-2_13",
+        Description="SSH e ICMP desde bastion-sg hacia instancias privadas (Tarea 2_13)",
         VpcId=vpc_id,
     )
     sg_priv_id = sg_priv["GroupId"]
-    etiquetar(ec2, sg_priv_id, "sg-privadas-2_13")
+    etiquetar(ec2, sg_priv_id, "privadas-sg-2_13")
 
     ec2.authorize_security_group_ingress(
         GroupId=sg_priv_id,
@@ -236,7 +238,4 @@ if __name__ == "__main__":
     print(f"Bastion:          {bastion_id} (privada {BASTION_IP} / pública {bastion_pub_ip})")
     print(f"Privada A:        {priv_a_id} (privada {PRIV_A_IP}, {AZ_A}, sin IP pública)")
     print(f"Privada B:        {priv_b_id} (privada {PRIV_B_IP}, {AZ_B}, sin IP pública)")
-    print("\nSalto SSH desde tu equipo:")
-    print(f"  ssh -J ec2-user@{bastion_pub_ip} ec2-user@{PRIV_A_IP}")
-    print(f"  ssh -J ec2-user@{bastion_pub_ip} ec2-user@{PRIV_B_IP}")
     print("====================================================")

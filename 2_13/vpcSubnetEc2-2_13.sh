@@ -25,6 +25,9 @@ PRIV_B_IP="172.16.80.100"
 AMI_ID="ami-0b6d9d3d33ba97d99"
 INSTANCE_TYPE="t3.micro"
 KEY_NAME="vockey"
+# La AMI usada es Ubuntu (Canonical), por lo que el usuario SSH es "ubuntu".
+# (si se cambiara a Amazon Linux 2023/2025, aquí iría "ec2-user")
+SSH_USER="ubuntu"
 
 echo "=== 1. Creando VPC ($VPC_CIDR) en $REGION ==="
 VPC_ID=$(aws ec2 create-vpc \
@@ -128,13 +131,15 @@ aws ec2 associate-route-table --region "$REGION" --route-table-id "$RT_PRIVATE_I
 aws ec2 associate-route-table --region "$REGION" --route-table-id "$RT_PRIVATE_ID" --subnet-id "$SUB_PRIV_B" >/dev/null
 echo "Tabla privada compartida: $RT_PRIVATE_ID -> $NAT_ID"
 
-echo "=== 6. Creando Security Groups (sg-bastion y sg-privadas) ==="
+echo "=== 6. Creando Security Groups (bastion y privadas) ==="
+# OJO: AWS reserva el prefijo "sg-" para los IDs de security group,
+# por lo que el GroupName NO puede empezar por "sg-" (solo el tag Name puede).
 SG_BASTION_ID=$(aws ec2 create-security-group \
   --region "$REGION" \
-  --group-name "sg-bastion-2_13" \
+  --group-name "bastion-sg-2_13" \
   --description "SSH desde Internet hacia bastion (Tarea 2_13)" \
   --vpc-id "$VPC_ID" \
-  --tag-specifications "ResourceType=security-group,Tags=[{Key=Name,Value=sg-bastion-2_13},{Key=Tarea,Value=2_13}]" \
+  --tag-specifications "ResourceType=security-group,Tags=[{Key=Name,Value=bastion-sg-2_13},{Key=Tarea,Value=2_13}]" \
   --query "GroupId" \
   --output text)
 
@@ -147,10 +152,10 @@ aws ec2 authorize-security-group-ingress \
 
 SG_PRIV_ID=$(aws ec2 create-security-group \
   --region "$REGION" \
-  --group-name "sg-privadas-2_13" \
-  --description "SSH e ICMP desde sg-bastion hacia instancias privadas (Tarea 2_13)" \
+  --group-name "privadas-sg-2_13" \
+  --description "SSH e ICMP desde bastion-sg hacia instancias privadas (Tarea 2_13)" \
   --vpc-id "$VPC_ID" \
-  --tag-specifications "ResourceType=security-group,Tags=[{Key=Name,Value=sg-privadas-2_13},{Key=Tarea,Value=2_13}]" \
+  --tag-specifications "ResourceType=security-group,Tags=[{Key=Name,Value=privadas-sg-2_13},{Key=Tarea,Value=2_13}]" \
   --query "GroupId" \
   --output text)
 
@@ -231,8 +236,4 @@ echo "RT Privada común: $RT_PRIVATE_ID (0.0.0.0/0 -> $NAT_ID)"
 echo "Bastion:          $EC2_BASTION_ID (privada $BASTION_IP / pública $BASTION_PUBLIC_IP)"
 echo "Privada A:        $EC2_PRIV_A_ID (privada $PRIV_A_IP, $AZ_A, sin IP pública)"
 echo "Privada B:        $EC2_PRIV_B_ID (privada $PRIV_B_IP, $AZ_B, sin IP pública)"
-echo ""
-echo "Salto SSH desde tu equipo:"
-echo "  ssh -J ec2-user@$BASTION_PUBLIC_IP ec2-user@$PRIV_A_IP"
-echo "  ssh -J ec2-user@$BASTION_PUBLIC_IP ec2-user@$PRIV_B_IP"
 echo "===================================================="
